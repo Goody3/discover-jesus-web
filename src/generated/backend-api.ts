@@ -1,4 +1,4 @@
-// Generated from Goody3/discover-jesus-backend@5722e2d077b50ef1201c12135bfa166ca9616ada:api/openapi.json.
+// Generated from Goody3/discover-jesus-backend@ce5a3ac389dc6c9a995a8ca09fd875d7c0731d11:api/openapi.json.
 // Do not edit; run npm run api:generate.
 export interface paths {
   "/api/components/{componentId}/actions": {
@@ -425,6 +425,66 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/registration/duplicate-check": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check whether all registration details match an existing account
+     * @description Only available when explicitly enabled. A match requires all three details, ignoring case and surrounding whitespace in name and email and spaces, parentheses, dashes, and periods in mobile numbers. No country code is assumed. The result does not verify contact ownership. Responses are not cached; requests are rate limited.
+     */
+    post: operations["CheckDuplicateRegistration"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/registration/passkey/options": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start passkey self-registration
+     * @description Disabled by default. Rejects a matching profile, including when a legacy client sends confirmDuplicate. The continuation contains encrypted registration details; do not log or cache it. No account is created until the passkey is verified.
+     */
+    post: operations["StartSelfRegistration"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/registration/passkey": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Complete passkey self-registration
+     * @description Disabled by default. Verifies and consumes the pending challenge, then creates a standard account with unverified contact details and no authoring grants. A matching profile is rejected at completion. While the challenge is valid, retrying the same verified credential returns the existing account; no session is issued.
+     */
+    post: operations["CompleteSelfRegistration"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/reusable-components": {
     parameters: {
       query?: never;
@@ -508,6 +568,40 @@ export interface paths {
     put?: never;
     /** Withdraw a reusable component when no page versions reference it */
     post: operations["WithdrawReusableComponent"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/site-admin/accounts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List accounts for authoring grant management */
+    get: operations["ListSiteAdminAccounts"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/site-admin/accounts/{accountId}/grants/{role}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Grant or revoke an authoring role */
+    put: operations["SetSiteAdminAuthoringGrant"];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -695,6 +789,12 @@ export interface components {
       name?: string;
       credential?: components["schemas"]["AuthenticatorAttestationRawResponse"];
     };
+    CompleteSelfRegistrationRequest: {
+      /** Format: uuid */
+      challengeId: string;
+      continuation: string;
+      credential: components["schemas"]["AuthenticatorAttestationRawResponse"];
+    };
     CompleteSignInRequest: {
       /** Format: uuid */
       challengeId?: string;
@@ -777,6 +877,14 @@ export interface components {
       | "userVerificationOptional"
       | "userVerificationOptionalWithCredentialIDList"
       | "userVerificationRequired";
+    DuplicateRegistrationCheckRequest: {
+      name: string;
+      email: string;
+      mobile: string;
+    };
+    DuplicateRegistrationCheckResponse: {
+      isDuplicate: boolean;
+    };
     Fido2User: {
       name?: string | null;
       /** Format: byte */
@@ -909,6 +1017,36 @@ export interface components {
       isWithdrawn: boolean;
       /** Format: date-time */
       createdAt: string;
+    };
+    SelfRegistrationOptionsResponse: {
+      /** Format: uuid */
+      challengeId: string;
+      continuation: string;
+      options: components["schemas"]["CredentialCreateOptions"];
+    };
+    SelfRegistrationResponse: {
+      /** Format: uuid */
+      accountId: string;
+    };
+    SetAuthoringGrantRequest: {
+      granted: boolean;
+    };
+    SiteAdminAccountResponse: {
+      /** Format: uuid */
+      accountId: string;
+      name: string | null;
+      disabled: boolean;
+      roles: string[];
+    };
+    SiteAdminAccountsResponse: {
+      accounts: components["schemas"]["SiteAdminAccountResponse"][];
+      hasMore: boolean;
+    };
+    StartSelfRegistrationRequest: {
+      name: string;
+      email: string;
+      mobile: string;
+      confirmDuplicate?: boolean;
     };
     StringAuthenticationExtensionsPRFValuesKeyValuePair: {
       key?: string | null;
@@ -2400,6 +2538,180 @@ export interface operations {
       };
     };
   };
+  CheckDuplicateRegistration: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DuplicateRegistrationCheckRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DuplicateRegistrationCheckResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  StartSelfRegistration: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StartSelfRegistrationRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SelfRegistrationOptionsResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  CompleteSelfRegistration: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CompleteSelfRegistrationRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SelfRegistrationResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
   GetReusableComponents: {
     parameters: {
       query?: never;
@@ -2784,6 +3096,128 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+    };
+  };
+  ListSiteAdminAccounts: {
+    parameters: {
+      query?: {
+        offset?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SiteAdminAccountsResponse"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+    };
+  };
+  SetSiteAdminAuthoringGrant: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Session-bound CSRF token returned by GET /api/auth/session. */
+        "X-CSRF-Token": string;
+      };
+      path: {
+        accountId: string;
+        role: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetAuthoringGrantRequest"];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["ProblemDetails"];
+        };
       };
     };
   };
