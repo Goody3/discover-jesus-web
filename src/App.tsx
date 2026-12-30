@@ -16,6 +16,7 @@ import {
   type ReusableComponentSummary,
 } from "./api";
 import { AuthorAccess, PasskeyManager } from "./AuthorAccess";
+import { SiteAdministration } from "./SiteAdministration";
 import {
   parseJsonNode,
   renderPreviewNode,
@@ -35,7 +36,7 @@ interface EditorModal {
 }
 
 const emptyMessage = "Nothing here yet. Add your first item to get started.";
-type WorkspaceMode = "pages" | "reusable-components";
+type WorkspaceMode = "pages" | "reusable-components" | "accounts";
 const componentTypes = [
   "text",
   "image",
@@ -143,6 +144,19 @@ function App() {
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
   }
 
+  async function refreshSession() {
+    try {
+      const current = await apiRequest<ApiResponse<"GetAuthorSession">>("/api/auth/session");
+      setAuthorCsrfToken(current.csrfToken);
+      setSession(current);
+    } catch (requestError) {
+      setAuthorCsrfToken(null);
+      setSession(null);
+      setSessionError("Access changed, but the session could not be refreshed. Sign in again.");
+      throw requestError;
+    }
+  }
+
   if (checkingSession) {
     return (
       <main className="author-access-shell">
@@ -164,6 +178,7 @@ function App() {
   return (
     <StudioWorkspace
       session={session}
+      onRefreshSession={refreshSession}
       onSignedOut={() => {
         setAuthorCsrfToken(null);
         setSession(null);
@@ -174,10 +189,13 @@ function App() {
 
 interface StudioWorkspaceProps {
   session: AuthorSession;
+  onRefreshSession: () => Promise<void>;
   onSignedOut: () => void;
 }
 
-function StudioWorkspace({ session, onSignedOut }: StudioWorkspaceProps) {
+function StudioWorkspace({ session, onRefreshSession, onSignedOut }: StudioWorkspaceProps) {
+  const canAuthor = session.roles.some((role) => role === "DraftEditor" || role === "Publisher");
+  const isSiteAdmin = session.roles.includes("SiteAdmin");
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [reusableComponents, setReusableComponents] = useState<ReusableComponentSummary[]>([]);
   const [selectedPageId, setSelectedPageId] = useState<string | null>(null);
@@ -186,7 +204,10 @@ function StudioWorkspace({ session, onSignedOut }: StudioWorkspaceProps) {
   );
   const [page, setPage] = useState<Page | null>(null);
   const [previewPageId, setPreviewPageId] = useState<string | null>(null);
-  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("pages");
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>(
+    canAuthor ? "pages" : "accounts",
+  );
+  const activeMode = canAuthor ? workspaceMode : "accounts";
   const [editor, setEditor] = useState<EditorModal | null>(null);
   const [busy, setBusy] = useState(false);
   const [loadingPages, setLoadingPages] = useState(true);
@@ -242,16 +263,28 @@ function StudioWorkspace({ session, onSignedOut }: StudioWorkspaceProps) {
   }, []);
 
   useEffect(() => {
-    void refreshPages();
-  }, [refreshPages]);
+    if (canAuthor) void refreshPages();
+  }, [canAuthor, refreshPages]);
 
   useEffect(() => {
-    void refreshReusableComponents();
-  }, [refreshReusableComponents]);
+    if (canAuthor) void refreshReusableComponents();
+  }, [canAuthor, refreshReusableComponents]);
+
+  useEffect(() => {
+    if (!canAuthor) {
+      setWorkspaceMode("accounts");
+      setPages([]);
+      setReusableComponents([]);
+      setSelectedPageId(null);
+      setPage(null);
+      setPreviewPageId(null);
+      setEditor(null);
+    }
+  }, [canAuthor]);
 
   useEffect(() => {
     let active = true;
-    if (!selectedPageId) {
+    if (!canAuthor || !selectedPageId) {
       setPage(null);
       return () => {
         active = false;
@@ -283,7 +316,7 @@ function StudioWorkspace({ session, onSignedOut }: StudioWorkspaceProps) {
     return () => {
       active = false;
     };
-  }, [selectedPageId, pageRefresh]);
+  }, [canAuthor, selectedPageId, pageRefresh]);
 
   const checkConnection = useCallback(async () => {
     setConnection("checking");
@@ -500,77 +533,99 @@ function StudioWorkspace({ session, onSignedOut }: StudioWorkspaceProps) {
           </span>
         </a>
 
-        <div className="sidebar-heading">
-          <span>
-            {workspaceMode === "reusable-components" ? "COMPONENT LIBRARY" : "YOUR PAGES"}
-          </span>
-          {workspaceMode === "pages" && (
-            <button
-              className="icon-button"
-              type="button"
-              onClick={() => openPageEditor()}
-              aria-label="Create a page"
-              title="Create a page"
-            >
-              +
-            </button>
-          )}
-        </div>
+        {canAuthor && (
+          <div className="sidebar-heading">
+            <span>{activeMode === "reusable-components" ? "COMPONENT LIBRARY" : "YOUR PAGES"}</span>
+            {activeMode === "pages" && (
+              <button
+                className="icon-button"
+                type="button"
+                onClick={() => openPageEditor()}
+                aria-label="Create a page"
+                title="Create a page"
+              >
+                +
+              </button>
+            )}
+          </div>
+        )}
 
         <nav className="page-nav" aria-label="Pages">
-          <button
-            type="button"
-            className={`page-nav-item${workspaceMode === "reusable-components" ? " active" : ""}`}
-            onClick={() => {
-              setWorkspaceMode("reusable-components");
-              setPreviewPageId(null);
-              void refreshReusableComponents();
-            }}
-          >
-            <span className="page-nav-title">Reusable components</span>
-          </button>
-          {workspaceMode === "reusable-components" &&
-            (loadingReusableComponents && reusableComponents.length === 0 ? (
-              <p className="sidebar-empty">Loading components…</p>
-            ) : reusableComponents.length === 0 ? (
-              <p className="sidebar-empty">No reusable components yet.</p>
-            ) : (
-              reusableComponents.map((item) => (
+          {isSiteAdmin && (
+            <button
+              type="button"
+              className={`page-nav-item${activeMode === "accounts" ? " active" : ""}`}
+              onClick={() => setWorkspaceMode("accounts")}
+            >
+              <span className="page-nav-title">Account access</span>
+            </button>
+          )}
+          {canAuthor && (
+            <>
+              {isSiteAdmin && (
                 <button
                   type="button"
-                  key={item.componentId}
-                  className={`page-nav-item component-nav-item${item.componentId === selectedReusableComponentId ? " active" : ""}`}
-                  onClick={() => setSelectedReusableComponentId(item.componentId)}
+                  className={`page-nav-item${activeMode === "pages" ? " active" : ""}`}
+                  onClick={() => setWorkspaceMode("pages")}
                 >
-                  <span className="page-nav-title">{item.name}</span>
-                  {item.isWithdrawn ? (
-                    <span className="component-withdrawn-label">Withdrawn</span>
-                  ) : (
-                    <span className="status-dot published" />
-                  )}
+                  <span className="page-nav-title">Pages</span>
                 </button>
-              ))
-            ))}
-          {loadingPages && pages.length === 0 ? (
-            <p className="sidebar-empty">Loading pages…</p>
-          ) : pages.length === 0 ? (
-            <p className="sidebar-empty">No pages yet. Create one to begin.</p>
-          ) : (
-            pages.map((item) => (
+              )}
               <button
                 type="button"
-                key={item.id}
-                className={`page-nav-item${workspaceMode === "pages" && item.publicId === selectedPageId ? " active" : ""}`}
+                className={`page-nav-item${activeMode === "reusable-components" ? " active" : ""}`}
                 onClick={() => {
-                  setWorkspaceMode("pages");
+                  setWorkspaceMode("reusable-components");
                   setPreviewPageId(null);
-                  setSelectedPageId(item.publicId);
+                  void refreshReusableComponents();
                 }}
               >
-                <span className="page-nav-title">{item.title}</span>
-                <span className={`status-dot${item.isPublished ? " published" : ""}`} />
+                <span className="page-nav-title">Reusable components</span>
               </button>
-            ))
+              {activeMode === "reusable-components" &&
+                (loadingReusableComponents && reusableComponents.length === 0 ? (
+                  <p className="sidebar-empty">Loading components…</p>
+                ) : reusableComponents.length === 0 ? (
+                  <p className="sidebar-empty">No reusable components yet.</p>
+                ) : (
+                  reusableComponents.map((item) => (
+                    <button
+                      type="button"
+                      key={item.componentId}
+                      className={`page-nav-item component-nav-item${item.componentId === selectedReusableComponentId ? " active" : ""}`}
+                      onClick={() => setSelectedReusableComponentId(item.componentId)}
+                    >
+                      <span className="page-nav-title">{item.name}</span>
+                      {item.isWithdrawn ? (
+                        <span className="component-withdrawn-label">Withdrawn</span>
+                      ) : (
+                        <span className="status-dot published" />
+                      )}
+                    </button>
+                  ))
+                ))}
+              {loadingPages && pages.length === 0 ? (
+                <p className="sidebar-empty">Loading pages…</p>
+              ) : pages.length === 0 ? (
+                <p className="sidebar-empty">No pages yet. Create one to begin.</p>
+              ) : (
+                pages.map((item) => (
+                  <button
+                    type="button"
+                    key={item.id}
+                    className={`page-nav-item${activeMode === "pages" && item.publicId === selectedPageId ? " active" : ""}`}
+                    onClick={() => {
+                      setWorkspaceMode("pages");
+                      setPreviewPageId(null);
+                      setSelectedPageId(item.publicId);
+                    }}
+                  >
+                    <span className="page-nav-title">{item.title}</span>
+                    <span className={`status-dot${item.isPublished ? " published" : ""}`} />
+                  </button>
+                ))
+              )}
+            </>
           )}
         </nav>
 
@@ -610,11 +665,13 @@ function StudioWorkspace({ session, onSignedOut }: StudioWorkspaceProps) {
             <span>Content</span>
             <span className="breadcrumb-divider">/</span>
             <strong>
-              {workspaceMode === "reusable-components"
-                ? "Reusable components"
-                : previewPageId
-                  ? "Published preview"
-                  : (page?.title ?? "Workspace")}
+              {activeMode === "accounts"
+                ? "Account access"
+                : activeMode === "reusable-components"
+                  ? "Reusable components"
+                  : previewPageId
+                    ? "Published preview"
+                    : (page?.title ?? "Workspace")}
             </strong>
           </div>
           <span className="backend-label">BACKEND MANAGER</span>
@@ -637,7 +694,9 @@ function StudioWorkspace({ session, onSignedOut }: StudioWorkspaceProps) {
             </div>
           )}
 
-          {workspaceMode === "reusable-components" ? (
+          {activeMode === "accounts" && isSiteAdmin ? (
+            <SiteAdministration accountId={session.accountId} onRefreshSession={onRefreshSession} />
+          ) : activeMode === "reusable-components" ? (
             <ReusableComponentManager
               selectedComponent={selectedReusableComponent}
               onSelectComponent={setSelectedReusableComponentId}

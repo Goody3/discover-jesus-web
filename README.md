@@ -37,6 +37,16 @@ previews expand reusable component references and support page UUID navigation.
 Conditional actions and content requiring runtime bindings are deliberately not
 evaluated in preview.
 
+Site Admin sessions can open Account access to list names and full account IDs
+and grant or revoke DraftEditor and Publisher. Identity must be independently
+verified before changing access; profile names and account IDs are not proof.
+Site Admin access itself is not managed there. After changing their own grant,
+an administrator's session roles are refreshed. This local feature requires
+the corresponding backend migration and permissions, which have not yet been
+validated for the hosted deployment. The current backend contract is pinned to
+a local work-in-progress commit; it must be reviewed and made available to
+other contributors before this client is shared.
+
 Management page selection and loading use each page's public UUID through
 `GET /api/pages/by-public-id/{pageId}`. This returns the same inline management
 content, including unpublished pages, as the retained backend slug lookup;

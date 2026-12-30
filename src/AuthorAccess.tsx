@@ -31,7 +31,7 @@ function getAuthError(error: unknown, fallback: string): string {
       return "The passkey response or invitation could not be verified. Check it and try again.";
     }
     if (error.status === 403) {
-      return "This account does not have an active authoring grant. Contact an operator.";
+      return "This account does not have Studio access. Contact an administrator.";
     }
   }
   return error instanceof Error ? error.message : fallback;

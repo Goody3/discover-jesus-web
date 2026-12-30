@@ -143,6 +143,33 @@ button:disabled {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.site-admin-accounts {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+.site-admin-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.site-admin-account-id {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 13px;
+}
+.site-admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .status-dot,
 .connection-dot {
   width: 7px;
